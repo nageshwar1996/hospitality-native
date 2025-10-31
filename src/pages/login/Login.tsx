@@ -15,6 +15,11 @@ import { Picker } from '@react-native-picker/picker';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/types';
+import {
+  GoogleSignin,
+  GoogleSigninButton,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
@@ -33,6 +38,49 @@ const LoginScreen = () => {
   const navigation = useNavigation<LoginScreenNavigationProp>();
   const [countryCode, setCountryCode] = useState('+91'); // default value
   const isDarkMode = useColorScheme() === 'dark';
+
+  useEffect(() => {
+    GoogleSignin.configure({
+      webClientId: '189812410117-j88qjt4ptj3nj5m7e0inrsr2s6u8mp7c.apps.googleusercontent.com', // client ID of type WEB for your server (or Android if you don't have a backend server),
+      offlineAccess: true, // if you want to access Google API on behalf of the user FROM YOUR SERVER
+    });
+  }, []);
+
+  const signIn = async () => {
+    try {
+      await GoogleSignin.hasPlayServices();
+      const userInfo = await GoogleSignin.signIn();
+      console.log('User Info:', userInfo);
+      // TODO: Handle successful Google login, e.g., send userInfo to your backend
+      Alert.alert('Success', `Logged in as ${userInfo?.data?.user?.name}`);
+    } catch (error: any) {
+      if (error.code === statusCodes.SIGN_IN_CANCELLED) {
+        // user cancelled the login flow
+        Alert.alert('Cancelled', 'Google Sign-In cancelled.');
+      } else if (error.code === statusCodes.IN_PROGRESS) {
+        // operation (e.g. sign in) is in progress already
+        Alert.alert('In Progress', 'Google Sign-In is already in progress.');
+      } else if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        // play services not available or outdated
+        Alert.alert('Error', 'Google Play Services not available or outdated.');
+      } else {
+        // some other error happened
+        Alert.alert('Error', `Google Sign-In error: ${error.message}`);
+        console.error('Google Sign-In error:', error);
+      }
+    }
+  };
+
+  const signOut = async () => {
+    try {
+      await GoogleSignin.revokeAccess();
+      await GoogleSignin.signOut();
+      Alert.alert('Success', 'Logged out from Google.');
+      // TODO: Handle Google logout
+    } catch (error: any) {
+      console.error(error);
+    }
+  };
 
   // Phone number validation function
   const validatePhone = (phoneNumber: string): string => {
@@ -273,7 +321,7 @@ const LoginScreen = () => {
           <View
             style={{ flexDirection: 'row', justifyContent: 'center', gap: 20 }}
           >
-            <TouchableOpacity>
+            <TouchableOpacity onPress={signIn}>
               <Image
                 source={require('../../assets/images/google-icon.png')}
                 style={{ width: 50, height: 50, resizeMode: 'contain' }}
