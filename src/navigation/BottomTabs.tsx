@@ -23,38 +23,6 @@ export default function BottomTabs() {
       borderTopLeftRight={false}
       shadowStyle={{}}
       initialRouteName="Home"
-      // renderCircle={({
-      //   selectedTab,
-      //   navigate,
-      // }: {
-      //   selectedTab: any;
-      //   navigate: any;
-      // }) => (
-      //   <View
-      //     style={{
-      //       width: 35,
-      //       height: 35,
-      //       borderRadius: 27.5,
-      //       backgroundColor: '#009DA5',
-      //       alignItems: 'center',
-      //       bottom: 5,
-      //     }}
-      //   >
-      //     <Image
-      //       source={require('../assets/images/nav-query.png')}
-      //       style={{ width: 45, height: 45 }}
-      //     />
-      //     <Text
-      //       style={{
-      //         color: '#000',
-      //         fontSize: 12,
-      //         fontWeight: '400',
-      //       }}
-      //     >
-      //       Get Help
-      //     </Text>
-      //   </View>
-      // )}
       renderCircle={({
         selectedTab,
         navigate,

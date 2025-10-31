@@ -15,11 +15,6 @@ import { Picker } from '@react-native-picker/picker';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/types';
-import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
-import auth from '@react-native-firebase/auth';
-import { LoginManager, AccessToken } from 'react-native-fbsdk-next';
-
-
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
@@ -38,73 +33,6 @@ const LoginScreen = () => {
   const navigation = useNavigation<LoginScreenNavigationProp>();
   const [countryCode, setCountryCode] = useState('+91'); // default value
   const isDarkMode = useColorScheme() === 'dark';
-
-  // Configure Google Sign-In once (outside your component)
-  GoogleSignin.configure({
-    webClientId:
-      '189812410117-j88qjt4ptj3nj5m7e0inrsr2s6u8mp7c.apps.googleusercontent.com',
-    offlineAccess: true,
-  });
-
-  const onGoogleButtonPress = async () => {
-    try {
-      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-
-      const signInResult = await GoogleSignin.signIn();
-
-      // ✅ Handle both response types
-      const idToken =
-        // @ts-ignore — ignore temporary type mismatch
-        signInResult.idToken || signInResult.data?.idToken;
-
-      if (!idToken) {
-        console.log('⚠️ No ID token found — user might have cancelled.');
-        return null;
-      }
-
-      const googleCredential = auth.GoogleAuthProvider.credential(idToken);
-      const userCredential = await auth().signInWithCredential(googleCredential);
-
-      console.log('✅ Signed in with Google:', userCredential.user.email);
-      return userCredential;
-    } catch (error) {
-      console.log('❌ Google Sign-In Error:', error, statusCodes);
-    }
-  };
-
-  const onFacebookButtonPress = async () => {
-    try {
-      // Start Facebook login
-      const result = await LoginManager.logInWithPermissions(['public_profile', 'email']);
-
-      if (result.isCancelled) {
-        console.log('❌ Facebook login cancelled');
-        return null;
-      }
-
-      // Get access token
-      const data = await AccessToken.getCurrentAccessToken();
-
-      if (!data) {
-        throw new Error('Something went wrong obtaining access token');
-      }
-
-      // Create a Firebase credential from the Facebook access token
-      const facebookCredential = auth.FacebookAuthProvider.credential(data.accessToken);
-
-      // Sign in with Firebase
-      const userCredential = await auth().signInWithCredential(facebookCredential);
-
-      console.log('✅ Facebook login success:', userCredential.user.email);
-      Alert.alert('Welcome', `Logged in as ${userCredential.user.displayName}`);
-      return userCredential.user;
-    } catch (error) {
-      console.error('❌ Facebook login error:', error);
-      Alert.alert('Login failed', 'Unable to sign in with Facebook');
-      return null;
-    }
-  };
-
 
   // Phone number validation function
   const validatePhone = (phoneNumber: string): string => {
@@ -345,9 +273,7 @@ const LoginScreen = () => {
           <View
             style={{ flexDirection: 'row', justifyContent: 'center', gap: 20 }}
           >
-            <TouchableOpacity
-              onPress={() => onGoogleButtonPress().then(user => console.log('User:', user))}
-            >
+            <TouchableOpacity>
               <Image
                 source={require('../../assets/images/google-icon.png')}
                 style={{ width: 50, height: 50, resizeMode: 'contain' }}
@@ -355,7 +281,7 @@ const LoginScreen = () => {
             </TouchableOpacity>
 
 
-            <TouchableOpacity onPress={() => onFacebookButtonPress()}>
+            <TouchableOpacity>
               <Image
                 source={require('../../assets/images/facebook-icon.png')}
                 style={{ width: 50, height: 50, resizeMode: 'contain' }}

@@ -1,18 +1,6 @@
-pluginManagement {
-    repositories {
-        gradlePluginPortal()
-        mavenCentral()
-        google()
-        maven { url = uri("$rootDir/../node_modules/react-native/android") }
-    }
-}
-
-plugins {
-    id("com.facebook.react.settings") version "+"
-}
-
-rootProject.name = "AwesomeProject"
-
-include(":app")
-
-includeBuild("../node_modules/react-native-gradle-plugin")
+pluginManagement { includeBuild("../node_modules/@react-native/gradle-plugin") }
+plugins { id("com.facebook.react.settings") }
+extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
+rootProject.name = 'hospitality'
+include ':app'
+includeBuild('../node_modules/@react-native/gradle-plugin')

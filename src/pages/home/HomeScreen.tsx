@@ -463,57 +463,59 @@ export default function HomeScreen() {
             Pregnancy
           </Text>
         </View>
+
+        <View
+          style={{
+            width: 170,
+            height: 147,
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginTop: 23,
+          }}
+        >
+          <Image
+            source={require('../../assets/images/dental-gl.png')}
+            style={{ width: 170, height: 147, resizeMode: 'cover' }}
+          />
+          <Text
+            style={{
+              fontSize: 20,
+              fontWeight: '600', // semibold
+              color: '#000000',
+              position: 'absolute',
+              textAlign: 'center',
+            }}
+          >
+            Dental
+          </Text>
+        </View>
+
+        <View
+          style={{
+            width: 170,
+            height: 147,
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginTop: 23,
+          }}
+        >
+          <Image
+            source={require('../../assets/images/fever-gl.png')}
+            style={{ width: 170, height: 147, resizeMode: 'cover' }}
+          />
+          <Text
+            style={{
+              fontSize: 20,
+              fontWeight: '600', // semibold
+              color: '#000000',
+              position: 'absolute',
+              textAlign: 'center',
+            }}
+          >
+            Fever
+          </Text>
+        </View>
         {/* ScrollView End */}
-        <View
-          style={{
-            width: 170,
-            height: 147,
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginTop: 23,
-          }}
-        >
-          <Image
-            source={require('../../assets/images/pregnancy-gl.png')}
-            style={{ width: 170, height: 147, resizeMode: 'cover' }}
-          />
-          <Text
-            style={{
-              fontSize: 20,
-              fontWeight: '600', // semibold
-              color: '#000000',
-              position: 'absolute',
-              textAlign: 'center',
-            }}
-          >
-            Pregnancy
-          </Text>
-        </View>
-        <View
-          style={{
-            width: 170,
-            height: 147,
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginTop: 23,
-          }}
-        >
-          <Image
-            source={require('../../assets/images/pregnancy-gl.png')}
-            style={{ width: 170, height: 147, resizeMode: 'cover' }}
-          />
-          <Text
-            style={{
-              fontSize: 20,
-              fontWeight: '600', // semibold
-              color: '#000000',
-              position: 'absolute',
-              textAlign: 'center',
-            }}
-          >
-            Pregnancy
-          </Text>
-        </View>
       </View>
     </ScrollView>
   );
