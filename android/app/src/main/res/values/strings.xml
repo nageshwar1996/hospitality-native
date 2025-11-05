@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">hospitality</string>
+    <string name="facebook_app_id">3193877424124182</string>
+    <string name="facebook_client_token">8d98bdebca0350113a3a8262427294ff</string>
 </resources>

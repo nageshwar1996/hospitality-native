@@ -8,6 +8,8 @@ import VerifyOtpScreen from './src/pages/otp/VerifyOtpScreen';
 import SignUpScreen from './src/pages/signup/SignUpScreen';
 import { RootStackParamList } from './src/navigation/types';
 import BottomTabs from './src/navigation/BottomTabs';
+import { Settings } from 'react-native-fbsdk-next';
+Settings.initializeSDK();
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 

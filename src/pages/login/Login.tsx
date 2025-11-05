@@ -20,6 +20,7 @@ import {
   GoogleSigninButton,
   statusCodes,
 } from '@react-native-google-signin/google-signin';
+import { LoginManager, AccessToken } from 'react-native-fbsdk-next';
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
@@ -79,6 +80,41 @@ const LoginScreen = () => {
       // TODO: Handle Google logout
     } catch (error: any) {
       console.error(error);
+    }
+  };
+
+  const fetchFacebookUser = async (accessToken: any) => {
+  const response = await fetch(
+    `https://graph.facebook.com/me?fields=id,name,email&access_token=${accessToken}`
+  );
+  const data = await response.json();
+  console.log(data);
+  return data;
+};
+
+
+  const fbSignIn = async () => {
+    try {
+      const result = await LoginManager.logInWithPermissions(['public_profile', 'email']);
+
+      if (result.isCancelled) {
+        Alert.alert('Login Cancelled', 'Facebook login was cancelled.');
+        return;
+      }
+
+      const data = await AccessToken.getCurrentAccessToken();
+      if (!data) {
+        Alert.alert('Login Error', 'Something went wrong obtaining access token.');
+        return;
+      }
+
+      console.log('Facebook User Info:', data);
+      fetchFacebookUser(data.accessToken);
+      Alert.alert('Success', 'Logged in with Facebook!');
+      // TODO: Handle successful Facebook login, e.g., send data.accessToken to your backend
+    } catch (error: any) {
+      console.error('Facebook Login error:', error);
+      Alert.alert('Error', `Facebook Login failed: ${error.message}`);
     }
   };
 
@@ -329,7 +365,7 @@ const LoginScreen = () => {
             </TouchableOpacity>
 
 
-            <TouchableOpacity>
+            <TouchableOpacity onPress={fbSignIn}>
               <Image
                 source={require('../../assets/images/facebook-icon.png')}
                 style={{ width: 50, height: 50, resizeMode: 'contain' }}
