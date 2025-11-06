@@ -9,6 +9,8 @@ import SignUpScreen from './src/pages/signup/SignUpScreen';
 import { RootStackParamList } from './src/navigation/types';
 import BottomTabs from './src/navigation/BottomTabs';
 import { Settings } from 'react-native-fbsdk-next';
+import FlashMessage from "react-native-flash-message";
+
 Settings.initializeSDK();
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -29,6 +31,7 @@ export default function App() {
         <Stack.Screen name="SignUp" component={SignUpScreen} />
         <Stack.Screen name="Home" component={BottomTabs} />
       </Stack.Navigator>
+      <FlashMessage position="top" />
     </NavigationContainer>
   );
 }
