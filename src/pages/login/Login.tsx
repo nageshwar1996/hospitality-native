@@ -21,6 +21,10 @@ import {
   statusCodes,
 } from '@react-native-google-signin/google-signin';
 import { LoginManager, AccessToken } from 'react-native-fbsdk-next';
+import { axiosInstance } from '../../api/axiosInstance';
+import { showMessage } from "react-native-flash-message";
+import axios from 'axios';
+
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
@@ -39,6 +43,7 @@ const LoginScreen = () => {
   const navigation = useNavigation<LoginScreenNavigationProp>();
   const [countryCode, setCountryCode] = useState('+91'); // default value
   const isDarkMode = useColorScheme() === 'dark';
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     GoogleSignin.configure({
@@ -72,25 +77,14 @@ const LoginScreen = () => {
     }
   };
 
-  const signOut = async () => {
-    try {
-      await GoogleSignin.revokeAccess();
-      await GoogleSignin.signOut();
-      Alert.alert('Success', 'Logged out from Google.');
-      // TODO: Handle Google logout
-    } catch (error: any) {
-      console.error(error);
-    }
-  };
-
   const fetchFacebookUser = async (accessToken: any) => {
-  const response = await fetch(
-    `https://graph.facebook.com/me?fields=id,name,email&access_token=${accessToken}`
-  );
-  const data = await response.json();
-  console.log(data);
-  return data;
-};
+    const response = await fetch(
+      `https://graph.facebook.com/me?fields=id,name,email&access_token=${accessToken}`
+    );
+    const data = await response.json();
+    console.log(data);
+    return data;
+  };
 
 
   const fbSignIn = async () => {
@@ -179,7 +173,7 @@ const LoginScreen = () => {
     setErrors(prev => ({ ...prev, phone: error }));
   };
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     // Mark all fields as touched to show validation errors
     setTouched({ phone: true });
 
@@ -192,8 +186,55 @@ const LoginScreen = () => {
       return; // Don't proceed if there are validation errors
     }
 
-    // If validation passes, navigate to OTP screen
-    navigation.navigate('VerifyOtp', { phoneNumber: phone, countryCode });
+    console.log('Phone:', phone);
+    console.log('Country Code:', countryCode);
+
+    try {
+      setLoading(true);
+      const res = await axios.post("https://207887e040bc.ngrok-free.app/api/v1/auth/login-with-phone", {
+        countryCode,
+        phone,
+      });
+      console.log("📡 Sending to:", "https://207887e040bc.ngrok-free.app/api/v1/auth/login-with-phone");
+
+      console.log("Response:", res);
+    
+      if (res.data.success) {
+        // Alert.alert("Success", res.data.message || "OTP sent successfully");
+        showMessage({
+          message: res.data.message || "OTP sent successfully",
+          description: "Please check your phone for the verification code.",
+          type: "success",
+          icon: "success",
+          floating: true,
+          style: {
+            marginTop: 20,
+            borderRadius: 10,
+            marginHorizontal: 10,
+            backgroundColor: "#009DA5",
+          },
+        });
+
+        navigation.navigate("VerifyOtp", { phoneNumber: phone, countryCode });
+      }
+    } catch (error) {
+      console.log("Login error:", error);
+      showMessage({
+        message: "Something went wrong",
+        description: "Unable to connect to server.",
+        type: "danger",
+        icon: "danger",
+        floating: true,
+        style: {
+          marginTop: 20,
+          borderRadius: 10,
+          marginHorizontal: 10,
+          backgroundColor: "#FF4444",
+        },
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Check if form is valid
@@ -325,7 +366,7 @@ const LoginScreen = () => {
               fontWeight: 'bold',
             }}
           >
-            Continue
+            {loading ? "Sending OTP..." : "Continue"}
           </Text>
         </TouchableOpacity>
 
