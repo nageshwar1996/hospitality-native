@@ -17,21 +17,24 @@ import { useNavigation } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/types';
 import {
   GoogleSignin,
-  GoogleSigninButton,
   statusCodes,
 } from '@react-native-google-signin/google-signin';
-import { LoginManager, AccessToken } from 'react-native-fbsdk-next';
+import {
+  LoginManager,
+  AccessToken,
+  GraphRequest,
+  GraphRequestManager,
+} from 'react-native-fbsdk-next';
 import { axiosInstance } from '../../api/axiosInstance';
-import { showMessage } from "react-native-flash-message";
-import axios from 'axios';
-
+import { showMessage } from 'react-native-flash-message';
+import { getHash } from 'react-native-otp-verify'; // ✅ imported for app hash generation
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
   'Login'
 >;
 
-// Validation interface
 interface ValidationErrors {
   phone: string;
 }
@@ -41,118 +44,192 @@ const LoginScreen = () => {
   const [errors, setErrors] = useState<ValidationErrors>({ phone: '' });
   const [touched, setTouched] = useState({ phone: false });
   const navigation = useNavigation<LoginScreenNavigationProp>();
-  const [countryCode, setCountryCode] = useState('+91'); // default value
+  const [countryCode, setCountryCode] = useState('+91');
   const isDarkMode = useColorScheme() === 'dark';
   const [loading, setLoading] = useState(false);
 
+  // Configure Google Sign-In
   useEffect(() => {
     GoogleSignin.configure({
-      webClientId: '189812410117-j88qjt4ptj3nj5m7e0inrsr2s6u8mp7c.apps.googleusercontent.com', // client ID of type WEB for your server (or Android if you don't have a backend server),
-      offlineAccess: true, // if you want to access Google API on behalf of the user FROM YOUR SERVER
+      webClientId:
+        '189812410117-j88qjt4ptj3nj5m7e0inrsr2s6u8mp7c.apps.googleusercontent.com',
+      offlineAccess: true,
     });
   }, []);
 
+  // ---------------- GOOGLE LOGIN ----------------
   const signIn = async () => {
     try {
       await GoogleSignin.hasPlayServices();
       const userInfo = await GoogleSignin.signIn();
       console.log('User Info:', userInfo);
-      // TODO: Handle successful Google login, e.g., send userInfo to your backend
-      Alert.alert('Success', `Logged in as ${userInfo?.data?.user?.name}`);
+      // Extract the data
+            const userData = {
+              fname: userInfo?.data?.user?.givenName,
+              lname: userInfo?.data?.user?.familyName,
+              email: userInfo?.data?.user?.email,
+              googleId: userInfo?.data?.user?.id,
+              profileImage: userInfo?.data?.user?.photo,
+            };
+
+            console.log('>>>>>>>>>>userData', userData);
+
+            try {
+              const res = await axiosInstance.post(
+                '/auth/social-login',
+                userData,
+              );
+              await AsyncStorage.setItem(
+                'accessToken',
+                res.data.data.accessToken,
+              ); // ✅ Save token
+              showMessage({
+                message: res.data.message,
+                type: 'success',
+                icon: 'success',
+                floating: true,
+                style: { marginTop: 20 },
+              });
+              navigation.replace('Home');
+              console.log('Social login response: ', res.data);
+            } catch (error: any) {
+              console.error('Login error:', error?.response?.data || error);
+              if (error?.response?.status === 500) {
+                showMessage({
+                  message: 'Something went wrong',
+                  description: 'Unable to connect to server.',
+                  type: 'danger',
+                  floating: true,
+                  style: { marginTop: 20, backgroundColor: '#FF4444' },
+                });
+              } else {
+                showMessage({
+                  message:
+                    error?.response?.data?.message ||
+                    'Failed to send OTP. Try again.',
+                  type: 'warning',
+                  floating: true,
+                  style: { marginTop: 20 },
+                });
+              }
+            }
     } catch (error: any) {
       if (error.code === statusCodes.SIGN_IN_CANCELLED) {
-        // user cancelled the login flow
         Alert.alert('Cancelled', 'Google Sign-In cancelled.');
       } else if (error.code === statusCodes.IN_PROGRESS) {
-        // operation (e.g. sign in) is in progress already
         Alert.alert('In Progress', 'Google Sign-In is already in progress.');
       } else if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        // play services not available or outdated
         Alert.alert('Error', 'Google Play Services not available or outdated.');
       } else {
-        // some other error happened
         Alert.alert('Error', `Google Sign-In error: ${error.message}`);
         console.error('Google Sign-In error:', error);
       }
     }
   };
 
-  const fetchFacebookUser = async (accessToken: any) => {
-    const response = await fetch(
-      `https://graph.facebook.com/me?fields=id,name,email&access_token=${accessToken}`
-    );
-    const data = await response.json();
-    console.log(data);
-    return data;
-  };
-
-
+  // ---------------- FACEBOOK LOGIN ----------------
   const fbSignIn = async () => {
     try {
-      const result = await LoginManager.logInWithPermissions(['public_profile', 'email']);
+      // 1️⃣ Ask user for permissions
+      const result = await LoginManager.logInWithPermissions([
+        'public_profile',
+        'email',
+      ]);
 
       if (result.isCancelled) {
         Alert.alert('Login Cancelled', 'Facebook login was cancelled.');
         return;
       }
 
+      // 2️⃣ Get access token
       const data = await AccessToken.getCurrentAccessToken();
       if (!data) {
-        Alert.alert('Login Error', 'Something went wrong obtaining access token.');
+        Alert.alert('Login Error', 'Unable to get access token.');
         return;
       }
 
-      console.log('Facebook User Info:', data);
-      fetchFacebookUser(data.accessToken);
-      Alert.alert('Success', 'Logged in with Facebook!');
-      // TODO: Handle successful Facebook login, e.g., send data.accessToken to your backend
+      console.log('✅ Facebook Token:', data.accessToken);
+
+      // 3️⃣ Fetch user details via Graph API
+      const infoRequest = new GraphRequest(
+        '/me?fields=id,first_name,last_name,email,picture.type(large)',
+        {},
+        async (error: any, result: any) => {
+          if (error) {
+            console.log('❌ Error fetching data:', error);
+            Alert.alert('Error', 'Failed to fetch Facebook user data.');
+          } else {
+            // Extract the data
+            const userData = {
+              fname: result.first_name,
+              lname: result.last_name,
+              email: result.email,
+              facebookId: result.id,
+              profileImage: result.picture?.data?.url,
+            };
+
+            console.log('>>>>>>>>>>userData', userData);
+
+            try {
+              const res = await axiosInstance.post(
+                '/auth/social-login',
+                userData,
+              );
+              await AsyncStorage.setItem(
+                'accessToken',
+                res.data.data.accessToken,
+              ); // ✅ Save token
+              showMessage({
+                message: res.data.message,
+                type: 'success',
+                icon: 'success',
+                floating: true,
+                style: { marginTop: 20 },
+              });
+              navigation.replace('Home');
+              console.log('Social login response: ', res.data);
+            } catch (error: any) {
+              console.error('Login error:', error?.response?.data || error);
+              if (error?.response?.status === 500) {
+                showMessage({
+                  message: 'Something went wrong',
+                  description: 'Unable to connect to server.',
+                  type: 'danger',
+                  floating: true,
+                  style: { marginTop: 20, backgroundColor: '#FF4444' },
+                });
+              } else {
+                showMessage({
+                  message:
+                    error?.response?.data?.message ||
+                    'Failed to send OTP. Try again.',
+                  type: 'warning',
+                  floating: true,
+                  style: { marginTop: 20 },
+                });
+              }
+            }
+          }
+        },
+      );
+
+      // 4️⃣ Start the request
+      new GraphRequestManager().addRequest(infoRequest).start();
     } catch (error: any) {
-      console.error('Facebook Login error:', error);
+      console.error('❌ Facebook Login error:', error);
       Alert.alert('Error', `Facebook Login failed: ${error.message}`);
     }
   };
 
-  // Phone number validation function
+  // ---------------- PHONE VALIDATION ----------------
   const validatePhone = (phoneNumber: string): string => {
-    if (!phoneNumber.trim()) {
-      return 'Phone number is required';
-    }
-
-    // Remove any non-digit characters for validation
-    const cleanPhone = phoneNumber.replace(/\D/g, '');
-
-    // Different validation rules based on country code
-    switch (countryCode) {
-      case '+1': // US/Canada
-        if (cleanPhone.length !== 10) {
-          return 'US/Canada phone number must be 10 digits';
-        }
-        break;
-      case '+91': // India
-        if (cleanPhone.length !== 10) {
-          return 'Indian phone number must be 10 digits';
-        }
-        break;
-      case '+44': // UK
-        if (cleanPhone.length < 10 || cleanPhone.length > 11) {
-          return 'UK phone number must be 10-11 digits';
-        }
-        break;
-      case '+61': // Australia
-        if (cleanPhone.length !== 9) {
-          return 'Australian phone number must be 9 digits';
-        }
-        break;
-      default:
-        if (cleanPhone.length < 7 || cleanPhone.length > 15) {
-          return 'Phone number must be 7-15 digits';
-        }
-    }
-
+    if (!phoneNumber.trim()) return 'Phone number is required';
+    const clean = phoneNumber.replace(/\D/g, '');
+    if (countryCode === '+91' && clean.length !== 10)
+      return 'Indian phone number must be 10 digits';
     return '';
   };
 
-  // Real-time validation
   useEffect(() => {
     if (touched.phone) {
       const error = validatePhone(phone);
@@ -162,84 +239,91 @@ const LoginScreen = () => {
 
   const handlePhoneChange = (text: string) => {
     setPhone(text);
-    if (!touched.phone) {
-      setTouched(prev => ({ ...prev, phone: true }));
-    }
+    if (!touched.phone) setTouched({ phone: true });
   };
 
   const handlePhoneBlur = () => {
-    setTouched(prev => ({ ...prev, phone: true }));
-    const error = validatePhone(phone);
-    setErrors(prev => ({ ...prev, phone: error }));
+    setTouched({ phone: true });
+    setErrors({ phone: validatePhone(phone) });
   };
 
+  // ---------------- SEND OTP (MAIN FUNCTION) ----------------
   const handleContinue = async () => {
-    // Mark all fields as touched to show validation errors
     setTouched({ phone: true });
-
-    // Validate all fields
     const phoneError = validatePhone(phone);
     setErrors({ phone: phoneError });
-
-    // Check if form is valid
-    if (phoneError) {
-      return; // Don't proceed if there are validation errors
-    }
-
-    console.log('Phone:', phone);
-    console.log('Country Code:', countryCode);
+    if (phoneError) return;
 
     try {
       setLoading(true);
-      const res = await axios.post("https://207887e040bc.ngrok-free.app/api/v1/auth/login-with-phone", {
+      console.log('📡 Sending OTP to:', phone, countryCode);
+
+      let appHash = '';
+      if (Platform.OS === 'android') {
+        try {
+          const hashArr = await getHash();
+          appHash = hashArr?.[0] || '';
+          console.log('📱 App Hash:', appHash);
+        } catch (hashErr) {
+          console.log('⚠️ Unable to get app hash:', hashErr);
+        }
+      }
+
+      const res = await axiosInstance.post('/auth/login-with-phone', {
         countryCode,
         phone,
+        appHash, // ✅ Send hash to backend
       });
-      console.log("📡 Sending to:", "https://207887e040bc.ngrok-free.app/api/v1/auth/login-with-phone");
 
-      console.log("Response:", res);
-    
+      console.log('Response:', res.data);
+
       if (res.data.success) {
-        // Alert.alert("Success", res.data.message || "OTP sent successfully");
         showMessage({
-          message: res.data.message || "OTP sent successfully",
-          description: "Please check your phone for the verification code.",
-          type: "success",
-          icon: "success",
+          message: res.data.message || 'OTP sent successfully',
+          description: `Your test OTP: ${res.data.data?.otp}`,
+          type: 'success',
+          icon: 'success',
           floating: true,
           style: {
             marginTop: 20,
             borderRadius: 10,
             marginHorizontal: 10,
-            backgroundColor: "#009DA5",
+            backgroundColor: '#009DA5',
           },
         });
 
-        navigation.navigate("VerifyOtp", { phoneNumber: phone, countryCode });
+        navigation.navigate('VerifyOtp', {
+          phoneNumber: phone,
+          countryCode,
+        });
       }
-    } catch (error) {
-      console.log("Login error:", error);
-      showMessage({
-        message: "Something went wrong",
-        description: "Unable to connect to server.",
-        type: "danger",
-        icon: "danger",
-        floating: true,
-        style: {
-          marginTop: 20,
-          borderRadius: 10,
-          marginHorizontal: 10,
-          backgroundColor: "#FF4444",
-        },
-      });
+    } catch (error: any) {
+      console.error('Login error:', error?.response?.data || error);
+      if (error?.response?.status === 500) {
+        showMessage({
+          message: 'Something went wrong',
+          description: 'Unable to connect to server.',
+          type: 'danger',
+          floating: true,
+          style: { marginTop: 20, backgroundColor: '#FF4444' },
+        });
+      } else {
+        showMessage({
+          message:
+            error?.response?.data?.message || 'Failed to send OTP. Try again.',
+          type: 'warning',
+          floating: true,
+          style: { marginTop: 20 },
+        });
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  // Check if form is valid
   const isFormValid = !errors.phone && phone.trim().length > 0;
 
+  // ---------------- UI ----------------
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: isDarkMode ? '#000' : '#fff' }}
@@ -254,7 +338,6 @@ const LoginScreen = () => {
         }}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Image at top */}
         <Image
           source={require('../../assets/images/login-bg.png')}
           style={{
@@ -265,7 +348,6 @@ const LoginScreen = () => {
           }}
         />
 
-        {/* Login text */}
         <Text
           style={{
             fontSize: 32,
@@ -277,7 +359,7 @@ const LoginScreen = () => {
           Login
         </Text>
 
-        {/* Phone input row */}
+        {/* Phone Input */}
         <View
           style={{
             flexDirection: 'row',
@@ -285,14 +367,13 @@ const LoginScreen = () => {
             borderWidth: 1,
             borderColor: errors.phone && touched.phone ? '#FF4444' : 'gray',
             borderRadius: 10,
-            marginBottom: errors.phone && touched.phone ? 5 : 20,
-            overflow: 'hidden', // ensures Picker doesn't overflow border radius
+            marginBottom: errors.phone ? 5 : 20,
+            overflow: 'hidden',
           }}
         >
-          {/* Country Code Picker */}
           <View
             style={{
-              width: 100, // small width for country code
+              width: 100,
               justifyContent: 'center',
               borderRightWidth: 1,
               borderRightColor: 'gray',
@@ -301,9 +382,8 @@ const LoginScreen = () => {
           >
             <Picker
               selectedValue={countryCode}
-              onValueChange={itemValue => setCountryCode(itemValue)}
+              onValueChange={val => setCountryCode(val)}
               style={{ height: 50, color: isDarkMode ? 'white' : 'black' }}
-              itemStyle={{ fontSize: 16 }}
             >
               <Picker.Item label="+1" value="+1" />
               <Picker.Item label="+91" value="+91" />
@@ -312,7 +392,6 @@ const LoginScreen = () => {
             </Picker>
           </View>
 
-          {/* Phone Number Input */}
           <TextInput
             style={{
               flex: 1,
@@ -326,30 +405,23 @@ const LoginScreen = () => {
             onChangeText={handlePhoneChange}
             onBlur={handlePhoneBlur}
             keyboardType="phone-pad"
-            maxLength={15} // Prevent extremely long input
+            maxLength={15}
           />
         </View>
 
-        {/* Error message */}
         {errors.phone && touched.phone && (
           <Text
-            style={{
-              color: '#FF4444',
-              fontSize: 14,
-              marginBottom: 15,
-              marginLeft: 5,
-              alignSelf: 'flex-start',
-            }}
+            style={{ color: '#FF4444', marginBottom: 15, marginRight: 100 }}
           >
             {errors.phone}
           </Text>
         )}
 
-        {/* Login button */}
+        {/* Continue Button */}
         <TouchableOpacity
           style={{
             height: 50,
-            backgroundColor: isFormValid ? '#009DA5' : '#CCCCCC',
+            backgroundColor: isFormValid ? '#009DA5' : '#CCC',
             borderRadius: 10,
             justifyContent: 'center',
             alignItems: 'center',
@@ -357,28 +429,15 @@ const LoginScreen = () => {
             opacity: isFormValid ? 1 : 0.6,
           }}
           onPress={handleContinue}
-          disabled={!isFormValid}
+          disabled={!isFormValid || loading}
         >
-          <Text
-            style={{
-              color: 'white',
-              fontSize: 18,
-              fontWeight: 'bold',
-            }}
-          >
-            {loading ? "Sending OTP..." : "Continue"}
+          <Text style={{ color: 'white', fontSize: 18, fontWeight: 'bold' }}>
+            {loading ? 'Sending OTP...' : 'Continue'}
           </Text>
         </TouchableOpacity>
 
-        {/* Bottom Sign up / Social login section */}
-        <View
-          style={{
-            marginTop: 30,
-            width: '100%',
-            alignItems: 'center',
-          }}
-        >
-          {/* Sign up text */}
+        {/* Signup & Social */}
+        <View style={{ marginTop: 30, width: '100%', alignItems: 'center' }}>
           <Text style={{ fontSize: 16, color: '#3E3E3E', marginBottom: 10 }}>
             New to Zydus App?{' '}
             <Text
@@ -389,27 +448,23 @@ const LoginScreen = () => {
             </Text>
           </Text>
 
-          {/* Or sign up in with */}
           <Text style={{ fontSize: 14, color: 'gray', marginBottom: 15 }}>
             Or Sign up with
           </Text>
 
-          {/* Social icons row */}
           <View
             style={{ flexDirection: 'row', justifyContent: 'center', gap: 20 }}
           >
             <TouchableOpacity onPress={signIn}>
               <Image
                 source={require('../../assets/images/google-icon.png')}
-                style={{ width: 50, height: 50, resizeMode: 'contain' }}
+                style={{ width: 50, height: 50 }}
               />
             </TouchableOpacity>
-
-
             <TouchableOpacity onPress={fbSignIn}>
               <Image
                 source={require('../../assets/images/facebook-icon.png')}
-                style={{ width: 50, height: 50, resizeMode: 'contain' }}
+                style={{ width: 50, height: 50 }}
               />
             </TouchableOpacity>
           </View>

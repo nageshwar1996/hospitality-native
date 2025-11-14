@@ -1,8 +1,68 @@
-import { View, Text, ScrollView, TouchableOpacity, Image } from 'react-native';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  Image,
+  ActivityIndicator,
+} from 'react-native';
+import axios from 'axios';
+import { axiosInstance } from '../../api/axiosInstance';
 
 export default function HomeScreen() {
+  const [homeData, setHomeData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   const [isPressed, setIsPressed] = useState(false);
+
+  useEffect(() => {
+    fetchHomeData();
+  }, []);
+
+  const fetchHomeData = async () => {
+    try {
+      const res = await axiosInstance.get('/home');
+      if (res.data.success && res.data.data.length > 0) {
+        setHomeData(res.data.data[0]); // only one home object expected
+      }
+    } catch (error: any) {
+      console.error(
+        'Error fetching home data:',
+        JSON.stringify(error.response.data),
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+          backgroundColor: '#fff',
+        }}
+      >
+        <ActivityIndicator size="large" color="#009DA5" />
+      </View>
+    );
+  }
+
+  if (!homeData) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        <Text>No data available</Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView
@@ -36,134 +96,92 @@ export default function HomeScreen() {
         />
       </View>
 
-      {/* Clinic Visit and Home Visit cards */}
+      {/* Visits section (Dynamic) */}
       <View
         style={{
           flexDirection: 'row',
           justifyContent: 'space-between',
           marginTop: 25,
+          flexWrap: 'wrap',
+          gap: 10,
         }}
       >
-        <View
-          style={{
-            width: 170,
-            height: 147,
-            backgroundColor: '#009DA5',
-            borderRadius: 10,
-          }}
-        >
-          <Image
-            source={require('../../assets/images/addwithround.png')}
+        {homeData?.visits?.map((v: any, i: number) => (
+          <View
+            key={i}
             style={{
-              width: 40,
-              height: 40,
-              resizeMode: 'contain',
-              marginTop: 15,
-              marginLeft: 18,
-            }}
-          />
-
-          <Text
-            style={{
-              fontSize: 18,
-              fontWeight: 'semibold',
-              color: '#F6F6F6',
-              marginTop: 40,
-              marginLeft: 18,
+              width: 170,
+              height: 147,
+              backgroundColor: i === 0 ? '#009DA5' : '#F6F6F6',
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: '#F6F6F6',
+              elevation: 5,
             }}
           >
-            Clinic Visit
-          </Text>
-
-          <Text
-            style={{
-              fontSize: 12,
-              fontWeight: '400',
-              color: '#D0D0D0',
-              marginLeft: 18,
-            }}
-          >
-            Make an appointment
-          </Text>
-        </View>
-
-        <View
-          style={{
-            width: 170,
-            height: 147,
-            backgroundColor: '#F6F6F6',
-            borderRadius: 10,
-            borderWidth: 1,
-            borderColor: '#F6F6F6',
-
-            // 👇 iOS Shadow
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.3,
-            shadowRadius: 4.65,
-
-            // 👇 Android Shadow
-            elevation: 8,
-          }}
-        >
-          <Image
-            source={require('../../assets/images/homewithround.png')}
-            style={{
-              width: 40,
-              height: 40,
-              resizeMode: 'contain',
-              marginTop: 15,
-              marginLeft: 18,
-            }}
-          />
-
-          <Text
-            style={{
-              fontSize: 18,
-              fontWeight: 'semibold',
-              color: '#323232',
-              marginTop: 40,
-              marginLeft: 18,
-            }}
-          >
-            Home Visit
-          </Text>
-
-          <Text
-            style={{
-              fontSize: 12,
-              fontWeight: '400',
-              color: '#858585',
-              marginLeft: 18,
-            }}
-          >
-            Call the doctor home
-          </Text>
-        </View>
+            <Image
+              source={
+                i === 0
+                  ? require('../../assets/images/addwithround.png')
+                  : require('../../assets/images/homewithround.png')
+              }
+              style={{
+                width: 40,
+                height: 40,
+                resizeMode: 'contain',
+                marginTop: 15,
+                marginLeft: 18,
+              }}
+            />
+            <Text
+              style={{
+                fontSize: 18,
+                fontWeight: '600',
+                color: i === 0 ? '#F6F6F6' : '#323232',
+                marginTop: 40,
+                marginLeft: 18,
+              }}
+            >
+              {v.title}
+            </Text>
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: '400',
+                color: i === 0 ? '#D0D0D0' : '#858585',
+                marginLeft: 18,
+              }}
+            >
+              {v.description}
+            </Text>
+          </View>
+        ))}
       </View>
 
-      {/* Amazing Features */}
+      {/* Features section (Dynamic) */}
       <Text
         style={{
           fontSize: 16,
-          fontWeight: 'semibold',
+          fontWeight: '600',
           color: '#000000',
           marginTop: 25,
         }}
       >
         Amazing Features
       </Text>
-      <View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{
-            flexDirection: 'row',
-            gap: 10,
-            marginTop: 21,
-          }}
-        >
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{
+          flexDirection: 'row',
+          gap: 10,
+          marginTop: 21,
+        }}
+      >
+        {homeData?.features?.map((f: any, i: number) => (
           <TouchableOpacity
+            key={i}
             activeOpacity={0.9}
             onPressIn={() => setIsPressed(true)}
             onPressOut={() => setIsPressed(false)}
@@ -176,175 +194,30 @@ export default function HomeScreen() {
                 borderRadius: 5,
                 borderWidth: 1,
                 borderColor: '#F6F6F6',
-
-                // 👇 iOS bottom shadow
                 shadowColor: '#000',
-                shadowOffset: { width: 0, height: 3 }, // push shadow downward
+                shadowOffset: { width: 0, height: 3 },
                 shadowOpacity: 0.2,
                 shadowRadius: 3,
-
-                // 👇 Android bottom shadow
                 elevation: 5,
-
-                justifyContent: 'center', // centers text vertically
-                alignItems: 'center', // centers text horizontally
+                justifyContent: 'center',
+                alignItems: 'center',
               }}
             >
               <Text
-                style={{ color: '#000000', fontWeight: 'medium', fontSize: 10 }}
+                style={{ color: '#000000', fontWeight: '500', fontSize: 10 }}
               >
-                Book Appointment
+                {f.name}
               </Text>
             </View>
           </TouchableOpacity>
+        ))}
+      </ScrollView>
 
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPressIn={() => setIsPressed(true)}
-            onPressOut={() => setIsPressed(false)}
-          >
-            <View
-              style={{
-                width: 99,
-                height: 31,
-                backgroundColor: '#FFFFFF',
-                borderRadius: 5,
-                borderWidth: 1,
-                borderColor: '#F6F6F6',
-
-                // 👇 iOS bottom shadow
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 3 }, // push shadow downward
-                shadowOpacity: 0.2,
-                shadowRadius: 3,
-
-                // 👇 Android bottom shadow
-                elevation: 5,
-
-                justifyContent: 'center', // centers text vertically
-                alignItems: 'center', // centers text horizontally
-              }}
-            >
-              <Text
-                style={{ color: '#000000', fontWeight: 'medium', fontSize: 10 }}
-              >
-                Medical Records
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPressIn={() => setIsPressed(true)}
-            onPressOut={() => setIsPressed(false)}
-          >
-            <View
-              style={{
-                width: 99,
-                height: 31,
-                backgroundColor: '#FFFFFF',
-                borderRadius: 5,
-                borderWidth: 1,
-                borderColor: '#F6F6F6',
-
-                // 👇 iOS bottom shadow
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 3 }, // push shadow downward
-                shadowOpacity: 0.2,
-                shadowRadius: 3,
-
-                // 👇 Android bottom shadow
-                elevation: 5,
-
-                justifyContent: 'center', // centers text vertically
-                alignItems: 'center', // centers text horizontally
-              }}
-            >
-              <Text
-                style={{ color: '#000000', fontWeight: 'medium', fontSize: 10 }}
-              >
-                Find a Doctor
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPressIn={() => setIsPressed(true)}
-            onPressOut={() => setIsPressed(false)}
-          >
-            <View
-              style={{
-                width: 99,
-                height: 31,
-                backgroundColor: '#FFFFFF',
-                borderRadius: 5,
-                borderWidth: 1,
-                borderColor: '#F6F6F6',
-
-                // 👇 iOS bottom shadow
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 3 }, // push shadow downward
-                shadowOpacity: 0.2,
-                shadowRadius: 3,
-
-                // 👇 Android bottom shadow
-                elevation: 5,
-
-                justifyContent: 'center', // centers text vertically
-                alignItems: 'center', // centers text horizontally
-              }}
-            >
-              <Text
-                style={{ color: '#000000', fontWeight: 'medium', fontSize: 10 }}
-              >
-                Emergency
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPressIn={() => setIsPressed(true)}
-            onPressOut={() => setIsPressed(false)}
-          >
-            <View
-              style={{
-                width: 99,
-                height: 31,
-                backgroundColor: '#FFFFFF',
-                borderRadius: 5,
-                borderWidth: 1,
-                borderColor: '#F6F6F6',
-
-                // 👇 iOS bottom shadow
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 3 }, // push shadow downward
-                shadowOpacity: 0.2,
-                shadowRadius: 3,
-
-                // 👇 Android bottom shadow
-                elevation: 5,
-
-                justifyContent: 'center', // centers text vertically
-                alignItems: 'center', // centers text horizontally
-              }}
-            >
-              <Text
-                style={{ color: '#000000', fontWeight: 'medium', fontSize: 10 }}
-              >
-                Others
-              </Text>
-            </View>
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
-
-      {/* Latest News */}
+      {/* News section (Dynamic) */}
       <Text
         style={{
           fontSize: 16,
-          fontWeight: 'semibold',
+          fontWeight: '600',
           color: '#000000',
           marginTop: 21,
         }}
@@ -360,162 +233,38 @@ export default function HomeScreen() {
           marginBottom: 100,
         }}
       >
-        <View
-          style={{
-            width: 170,
-            height: 147,
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginTop: 23,
-          }}
-        >
-          <Image
-            source={require('../../assets/images/dental-gl.png')}
-            style={{ width: 170, height: 147, resizeMode: 'cover' }}
-          />
-          <Text
+        {homeData?.news?.map((n: any, i: number) => (
+          <View
+            key={i}
             style={{
-              fontSize: 20,
-              fontWeight: '600', // semibold
-              color: '#000000',
-              position: 'absolute',
-              textAlign: 'center',
+              width: 170,
+              height: 147,
+              justifyContent: 'center',
+              alignItems: 'center',
+              marginTop: 23,
             }}
           >
-            Dental
-          </Text>
-        </View>
-
-        <View
-          style={{
-            width: 170,
-            height: 147,
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginTop: 23,
-          }}
-        >
-          <Image
-            source={require('../../assets/images/fever-gl.png')}
-            style={{ width: 170, height: 147, resizeMode: 'cover' }}
-          />
-          <Text
-            style={{
-              fontSize: 20,
-              fontWeight: '600', // semibold
-              color: '#000000',
-              position: 'absolute',
-              textAlign: 'center',
-            }}
-          >
-            Fever
-          </Text>
-        </View>
-
-        <View
-          style={{
-            width: 170,
-            height: 147,
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginTop: 23,
-          }}
-        >
-          <Image
-            source={require('../../assets/images/stomach-gl.png')}
-            style={{ width: 170, height: 147, resizeMode: 'cover' }}
-          />
-          <Text
-            style={{
-              fontSize: 20,
-              fontWeight: '600', // semibold
-              color: '#000000',
-              position: 'absolute',
-              textAlign: 'center',
-            }}
-          >
-            Stomach
-          </Text>
-        </View>
-
-        <View
-          style={{
-            width: 170,
-            height: 147,
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginTop: 23,
-          }}
-        >
-          <Image
-            source={require('../../assets/images/pregnancy-gl.png')}
-            style={{ width: 170, height: 147, resizeMode: 'cover' }}
-          />
-          <Text
-            style={{
-              fontSize: 20,
-              fontWeight: '600', // semibold
-              color: '#000000',
-              position: 'absolute',
-              textAlign: 'center',
-            }}
-          >
-            Pregnancy
-          </Text>
-        </View>
-
-        <View
-          style={{
-            width: 170,
-            height: 147,
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginTop: 23,
-          }}
-        >
-          <Image
-            source={require('../../assets/images/dental-gl.png')}
-            style={{ width: 170, height: 147, resizeMode: 'cover' }}
-          />
-          <Text
-            style={{
-              fontSize: 20,
-              fontWeight: '600', // semibold
-              color: '#000000',
-              position: 'absolute',
-              textAlign: 'center',
-            }}
-          >
-            Dental
-          </Text>
-        </View>
-
-        <View
-          style={{
-            width: 170,
-            height: 147,
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginTop: 23,
-          }}
-        >
-          <Image
-            source={require('../../assets/images/fever-gl.png')}
-            style={{ width: 170, height: 147, resizeMode: 'cover' }}
-          />
-          <Text
-            style={{
-              fontSize: 20,
-              fontWeight: '600', // semibold
-              color: '#000000',
-              position: 'absolute',
-              textAlign: 'center',
-            }}
-          >
-            Fever
-          </Text>
-        </View>
-        {/* ScrollView End */}
+            <Image
+              source={
+                i % 2 === 0
+                  ? require('../../assets/images/dental-gl.png')
+                  : require('../../assets/images/fever-gl.png')
+              }
+              style={{ width: 170, height: 147, resizeMode: 'cover' }}
+            />
+            <Text
+              style={{
+                fontSize: 20,
+                fontWeight: '600',
+                color: '#000000',
+                position: 'absolute',
+                textAlign: 'center',
+              }}
+            >
+              {n.name}
+            </Text>
+          </View>
+        ))}
       </View>
     </ScrollView>
   );

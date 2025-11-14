@@ -3,7 +3,7 @@ import { getAccessToken, setTokens, clearTokens } from "../utils/tokenStorage";
 import { Platform } from "react-native";
 
 // 🔹 Detect backend base URL
-const BASE_URL = "https://a7b451468e48.ngrok-free.app/api/v1"
+const BASE_URL = " https://2afa3d3ac928.ngrok-free.app/api/v1"
 
 // 🔹 Create axios instance
 export const axiosInstance = axios.create({
@@ -14,6 +14,7 @@ export const axiosInstance = axios.create({
 // 🔄 Request interceptor — attach access token
 axiosInstance.interceptors.request.use(async (config) => {
   const token = await getAccessToken();
+  console.log(">>>>>>>> token", token)
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
@@ -38,11 +39,15 @@ axiosInstance.interceptors.response.use(
           }
         );
 
-        if (res.data.success && res.data.data?.accessToken) {
-          const newAccessToken = res.data.data.accessToken;
+        console.log(">>>>>>refresh token", res.data)
+
+        if (res.data.success) {
+          const newAccessToken = res.data.accessToken;
+
+          console.log(">>>>>>>>>newAccessToken",newAccessToken)
 
           // 🔐 Save the new access token (refresh token stays in cookie)
-          await setTokens(newAccessToken, "");
+          await setTokens(newAccessToken);
 
           // 🪄 Retry original request with new token
           originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
