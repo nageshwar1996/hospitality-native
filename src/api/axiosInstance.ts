@@ -3,7 +3,7 @@ import { getAccessToken, setTokens, clearTokens } from "../utils/tokenStorage";
 import { Platform } from "react-native";
 
 // 🔹 Detect backend base URL
-const BASE_URL = " https://2afa3d3ac928.ngrok-free.app/api/v1"
+const BASE_URL = " https://84ba68794d14.ngrok-free.app/api/v1"
 
 // 🔹 Create axios instance
 export const axiosInstance = axios.create({
