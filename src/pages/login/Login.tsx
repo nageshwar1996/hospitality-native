@@ -64,55 +64,70 @@ const LoginScreen = () => {
       const userInfo = await GoogleSignin.signIn();
       console.log('User Info:', userInfo);
       // Extract the data
-            const userData = {
-              fname: userInfo?.data?.user?.givenName,
-              lname: userInfo?.data?.user?.familyName,
-              email: userInfo?.data?.user?.email,
-              googleId: userInfo?.data?.user?.id,
-              profileImage: userInfo?.data?.user?.photo,
-            };
+      const userData = {
+        fname: userInfo?.data?.user?.givenName,
+        lname: userInfo?.data?.user?.familyName,
+        email: userInfo?.data?.user?.email,
+        googleId: userInfo?.data?.user?.id,
+        profileImage: userInfo?.data?.user?.photo,
+      };
 
-            console.log('>>>>>>>>>>userData', userData);
+      console.log('>>>>>>>>>>userData', userData);
 
-            try {
-              const res = await axiosInstance.post(
-                '/auth/social-login',
-                userData,
-              );
-              await AsyncStorage.setItem(
-                'accessToken',
-                res.data.data.accessToken,
-              ); // ✅ Save token
-              showMessage({
-                message: res.data.message,
-                type: 'success',
-                icon: 'success',
-                floating: true,
-                style: { marginTop: 20 },
-              });
-              navigation.replace('Home');
-              console.log('Social login response: ', res.data);
-            } catch (error: any) {
-              console.error('Login error:', error?.response?.data || error);
-              if (error?.response?.status === 500) {
-                showMessage({
-                  message: 'Something went wrong',
-                  description: 'Unable to connect to server.',
-                  type: 'danger',
-                  floating: true,
-                  style: { marginTop: 20, backgroundColor: '#FF4444' },
-                });
-              } else {
-                showMessage({
-                  message:
-                    error?.response?.data?.message ||
-                    'Failed to send OTP. Try again.',
-                  type: 'warning',
-                  floating: true,
-                  style: { marginTop: 20 },
-                });
-              }
-            }
+      try {
+        const res = await axiosInstance.post('/auth/social-login', userData);
+        await AsyncStorage.setItem('accessToken', res.data.data.accessToken); // ✅ Save token
+        showMessage({
+          message: res.data.message,
+          type: 'success',
+          icon: 'success',
+          floating: true,
+          style: { marginTop: 20 },
+        });
+        Alert.alert(
+          'Enable Fingerprint Login?',
+          'Do you want to use Fingerprint / Face ID next time you open the app?',
+          [
+            {
+              text: 'No',
+              style: 'cancel',
+              onPress: async () => {
+                await AsyncStorage.setItem('useBiometric', 'false');
+                navigation.replace('Home');
+              },
+            },
+            {
+              text: 'Yes',
+              onPress: async () => {
+                await AsyncStorage.setItem('useBiometric', 'true');
+                navigation.replace('Home');
+              },
+            },
+          ],
+        );
+
+        console.log('Social login response: ', res.data);
+      } catch (error: any) {
+        console.error('Login error:', error?.response?.data || error);
+        if (error?.response?.status === 500) {
+          showMessage({
+            message: 'Something went wrong',
+            description: 'Unable to connect to server.',
+            type: 'danger',
+            floating: true,
+            style: { marginTop: 20, backgroundColor: '#FF4444' },
+          });
+        } else {
+          showMessage({
+            message:
+              error?.response?.data?.message ||
+              'Failed to send OTP. Try again.',
+            type: 'warning',
+            floating: true,
+            style: { marginTop: 20 },
+          });
+        }
+      }
     } catch (error: any) {
       if (error.code === statusCodes.SIGN_IN_CANCELLED) {
         Alert.alert('Cancelled', 'Google Sign-In cancelled.');

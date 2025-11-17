@@ -12,7 +12,8 @@ import { Settings } from 'react-native-fbsdk-next';
 import FlashMessage from 'react-native-flash-message';
 import SplashScreen from './src/pages/splash/SplashScreen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import ColoredStatusBar from './src/components/ColoredStatusBar';
+// import ColoredStatusBar from './src/components/ColoredStatusBar';
+import BiometricLockScreen from './src/pages/biometric/BiometricLockScreen';
 
 Settings.initializeSDK();
 
@@ -44,6 +45,7 @@ export default function App() {
         screenOptions={{ headerShown: false }}
       >
         <Stack.Screen name="Splash" component={SplashScreen} />
+        <Stack.Screen name="BiometricLock" component={BiometricLockScreen} />
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="VerifyOtp" component={VerifyOtpScreen} />
         <Stack.Screen name="SignUp" component={SignUpScreen} />

@@ -11,24 +11,24 @@ type SplashScreenProps = {
 
 const SplashScreen: React.FC<SplashScreenProps> = ({ navigation }) => {
   useEffect(() => {
-    const checkToken = async () => {
-      try {
-        const token = await AsyncStorage.getItem('accessToken');
-        if (token) {
-          // ✅ Token found → redirect to Home
-          navigation.replace('Home');
-        } else {
-          // 🚫 No token → redirect to Login
-          navigation.replace('Login');
-        }
-      } catch (error) {
-        console.error('Error checking token:', error);
+    const checkLogin = async () => {
+      const token = await AsyncStorage.getItem('accessToken');
+      const useBiometric = await AsyncStorage.getItem('useBiometric');
+
+      if (!token) {
         navigation.replace('Login');
+        return;
+      }
+
+      if (useBiometric === 'true') {
+        navigation.replace('BiometricLock');
+      } else {
+        navigation.replace('Home');
       }
     };
 
-    checkToken();
-  }, [navigation]);
+    setTimeout(checkLogin, 1200);
+  }, []);
 
   return (
     <View
